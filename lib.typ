@@ -15,6 +15,35 @@
   (next - duration(days: 1)).day()
 }
 
+#let _empty-cell-defaults = (
+  default: (_, _, _) => table.cell()[],
+  merged: (_, col, _) => {
+    if col == 0 {
+      table.cell(stroke: (right: none))[]
+    } else if col == 6 {
+      table.cell(stroke: (left: none))[]
+    } else {
+      table.cell(stroke: (right: none, left: none))[]
+    }
+  },
+  open-end: (_, _, leading) => {
+    if leading {
+      table.cell()[]
+    } else {
+      table.cell(stroke: none)[]
+    }
+  },
+  merged-open-end: (_, col, leading) => {
+    if leading {
+      table.cell(stroke: if col == 0 { (right: none) } else { (left: none, right: none) })[]
+    } else {
+      table.cell(stroke: none)[]
+    }
+  },
+  spill: (date, _, _) => table.cell(text(8pt, fill: luma(110), weight: "bold")[#date.day()]),
+  slash: (_, _, _) => table.cell(line(end: (100%, 100%)), inset: 0pt)
+)
+
 #let _dates-equal(a, b) = {
   a.year() == b.year() and a.month() == b.month() and a.day() == b.day()
 }
@@ -67,6 +96,7 @@
   inset: 3pt,
   weekday-names: none,
   cell-content: none,
+  empty-cell: table.cell()[],
   today: none,
   events: (),
   week-numbers: false,
@@ -119,6 +149,17 @@
     cell-content
   }
 
+  if type(empty-cell) == content and empty-cell.func() == table.cell {
+    empty-cell = (_, _, _) => { empty-cell }
+  } else if type(empty-cell) == str {
+    assert(empty-cell in _empty-cell-defaults.keys(),
+      message: "empty-cell must be one of the following: \"" + _empty-cell-defaults.keys().join("\", \"") + "\"")
+    
+    empty-cell = _empty-cell-defaults.at(empty-cell)
+  } else {
+    assert(type(empty-cell) == function, message: "empty-cell must either be a string, table.cell() or a function")
+  }
+
   // Build row-by-row so a week-number cell can be prepended per row.
   let mon-col-offset = if week-start == "mon" { 0 } else { 1 }
   let body-cells = ()
@@ -131,10 +172,14 @@
     }
     for col in range(0, 7) {
       let pos = row * 7 + col
+      let d = pos - leading + 1
       if pos < leading or pos >= leading + n-days {
-        body-cells.push([])
+        body-cells.push(empty-cell(
+          datetime(year: year, month: month, day: 1) + duration(days: d - 1),
+          col,
+          pos < leading
+        ))
       } else {
-        let d = pos - leading + 1
         body-cells.push(render(datetime(year: year, month: month, day: d)))
       }
     }
@@ -169,6 +214,7 @@
   cell-height: 0.55cm,
   inset: 1pt,
   month-label-size: 9pt,
+  empty-cell: table.cell()[],
 ) = {
   assert(type(year) == int, message: "year must be an integer")
   assert(type(columns) == int and 1 <= columns and columns <= 12,
@@ -188,6 +234,7 @@
         cell-width: 1fr,
         cell-height: cell-height,
         inset: inset,
+        empty-cell: empty-cell,
       )
     ])
   )

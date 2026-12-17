@@ -7,4 +7,4 @@
 
 #v(0.3cm)
 
-#year-grid(2026)
+#year-grid(2026, empty-cell: "open-end")
